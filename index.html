@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>BTATA Aim Trainer | 3D FPS Training Lab</title>
+    <style>
+        /* RESET & GLOBAL */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Poppins', 'Inter', -apple-system, BlinkMacSystemFont, monospace;
+            overflow: hidden;
+            background: #05070c;
+            color: #eef5ff;
+        }
+
+        /* CANVAS (Three.js) */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* UI OVERLAY */
+        .ui-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* CROSSHAIR */
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            background: #00ffff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 0 2px rgba(0,0,0,0.5), 0 0 0 4px rgba(0,255,255,0.3);
+            pointer-events: none;
+            z-index: 10;
+        }
+        .crosshair::before,
+        .crosshair::after {
+            content: '';
+            position: absolute;
+            background: #00ffff;
+        }
+        .crosshair::before {
+            top: -12px;
+            left: 1px;
+            width: 2px;
+            height: 10px;
+        }
+        .crosshair::after {
+            top: 1px;
+            left: -12px;
+            width: 10px;
+            height: 2px;
+        }
+
+        /* HUD PANEL */
+        .hud-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            pointer-events: none;
+        }
+        .stats-container {
+            display: flex;
+            gap: 12px;
+            background: rgba(5, 10, 20, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            padding: 12px 20px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+            pointer-events: auto;
+        }
+        .stat {
+            text-align: center;
+            min-width: 70px;
+        }
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            color: #8aa3cc;
+            letter-spacing: 1px;
+        }
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 800;
+            font-family: 'Monaco', monospace;
+            color: #3bc0fc;
+            text-shadow: 0 0 8px rgba(59,192,252,0.5);
+        }
+        .timer-panel {
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(12px);
+            padding: 12px 24px;
+            border-radius: 40px;
+            border: 1px solid #ffaa44;
+        }
+        .timer-value {
+            font-size: 2rem;
+            font-weight: 800;
+            font-family: monospace;
+            color: #ffaa44;
+        }
+
+        /* MENU PANEL (Dashboard) */
+        .menu-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at 30% 40%, #0a0f1a, #020408);
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: all 0.4s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+            backdrop-filter: blur(2px);
+        }
+        .menu-panel.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .logo {
+            font-size: 4rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #fff, #3bc0fc, #a55eff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 0.5rem;
+            letter-spacing: 3px;
+        }
+        .logo-sub {
+            color: #6b7c9e;
+            margin-bottom: 3rem;
+            font-size: 0.9rem;
+        }
+        .mode-cards {
+            display: flex;
+            gap: 2rem;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 2rem;
+        }
+        .mode-card {
+            background: rgba(15, 25, 40, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(59,192,252,0.3);
+            border-radius: 28px;
+            padding: 1.5rem 2.5rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+            min-width: 200px;
+        }
+        .mode-card:hover {
+            transform: translateY(-8px);
+            border-color: #3bc0fc;
+            box-shadow: 0 15px 35px rgba(0,160,255,0.3);
+            background: rgba(20, 35, 55, 0.9);
+        }
+        .mode-card h2 {
+            font-size: 1.8rem;
+            margin-bottom: 0.5rem;
+        }
+        .mode-card p {
+            color: #9bb3d4;
+            font-size: 0.8rem;
+        }
+        .mode-badge {
+            margin-top: 12px;
+            display: inline-block;
+            background: #1e3a5f;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.7rem;
+        }
+        .timer-selector {
+            margin-top: 2rem;
+            display: flex;
+            gap: 1rem;
+            background: #0a1020;
+            padding: 0.8rem 1.5rem;
+            border-radius: 60px;
+        }
+        .timer-option {
+            background: #1a2538;
+            border: none;
+            padding: 8px 28px;
+            border-radius: 40px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+        .timer-option.active {
+            background: #3bc0fc;
+            color: #010a14;
+            box-shadow: 0 0 12px cyan;
+        }
+        .start-3d-btn {
+            margin-top: 2rem;
+            background: linear-gradient(90deg, #0f5f8f, #2a7faf);
+            border: none;
+            padding: 14px 48px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 60px;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            letter-spacing: 1px;
+        }
+        .start-3d-btn:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 20px #3bc0fc;
+        }
+        .back-btn {
+            position: absolute;
+            bottom: 30px;
+            left: 30px;
+            background: rgba(0,0,0,0.6);
+            padding: 10px 24px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: bold;
+            pointer-events: auto;
+            z-index: 15;
+            border: 1px solid #3bc0fc;
+        }
+        @media (max-width: 700px) {
+            .stat-value { font-size: 1rem; }
+            .mode-card { padding: 1rem 1.5rem; min-width: 150px; }
+            .logo { font-size: 2.2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+
+    <!-- UI Overlay (HUD) -->
+    <div class="ui-overlay">
+        <div class="crosshair"></div>
+        <div class="hud-panel">
+            <div class="stats-container">
+                <div class="stat"><div class="stat-label">SCORE</div><div id="hudScore" class="stat-value">0</div></div>
+                <div class="stat"><div class="stat-label">ACCURACY</div><div id="hudAccuracy" class="stat-value">100%</div></div>
+                <div class="stat"><div class="stat-label">HITS/MISS</div><div id="hudHitMiss" class="stat-value">0/0</div></div>
+                <div class="stat"><div class="stat-label">RT (ms)</div><div id="hudReaction" class="stat-value">0</div></div>
+            </div>
+            <div class="timer-panel">
+                <div class="stat-label">TIME LEFT</div>
+                <div id="hudTimer" class="timer-value">60</div>
+            </div>
+        </div>
+        <div id="backToMenuBtn" class="back-btn" style="display: none;">← BACK TO MENU</div>
+    </div>
+
+    <!-- Main Menu Dashboard -->
+    <div id="menuPanel" class="menu-panel">
+        <div class="logo">BTATA AIM TRAINER</div>
+        <div class="logo-sub">3D FPS TRAINING LAB | HEADSHOT FOCUS</div>
+        
+        <div class="mode-cards">
+            <div class="mode-card" data-mode="3d">
+                <h2>🎯 3D ARENA</h2>
+                <p>First-person shooter trainer</p>
+                <div class="mode-badge">3D Characters | Moving/Static</div>
+            </div>
+        </div>
+
+        <div class="timer-selector">
+            <button data-time="30" class="timer-option">30 SEC</button>
+            <button data-time="60" class="timer-option active">60 SEC</button>
+        </div>
+        
+        <button id="launch3dBtn" class="start-3d-btn">▶ ENTER 3D MODE</button>
+    </div>
+
+    <!-- Three.js Import -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ---------- DOM Elements ----------
+        const menuPanel = document.getElementById('menuPanel');
+        const launchBtn = document.getElementById('launch3dBtn');
+        const backBtn = document.getElementById('backToMenuBtn');
+        const timerOptions = document.querySelectorAll('.timer-option');
+        
+        // HUD elements
+        const hudScore = document.getElementById('hudScore');
+        const hudAccuracy = document.getElementById('hudAccuracy');
+        const hudHitMiss = document.getElementById('hudHitMiss');
+        const hudReaction = document.getElementById('hudReaction');
+        const hudTimer = document.getElementById('hudTimer');
+        
+        let selectedTime = 60; // seconds
+        
+        // Game state
+        let gameActive = false;
+        let currentScore = 0;
+        let hits = 0;
+        let misses = 0;
+        let totalShots = 0;
+        let reactionSum = 0;
+        let reactionCount = 0;
+        let lastHitTime = 0;
+        let timeLeft = 60;
+        let gameInterval = null;
+        
+        // Three.js globals
+        let scene, camera, renderer, container;
+        let raycaster;
+        let crosshairTarget = new THREE.Vector2(0, 0);
+        let targets = [];           // array of { mesh, type, speed, direction, isMoving, headZone }
+        let weaponModel = null;
+        
+        // Dynamic difficulty
+        let baseSpeed = 1.2;        // movement speed multiplier (units/sec)
+        let difficultyScale = 1.0;
+        
+        // Spawn control
+        let spawnInterval = null;
+        let maxTargets = 5;
+        
+        // Animation loop
+        let animationId = null;
+        let lastFrameTime = performance.now();
+        
+        // Timer selection
+        timerOptions.forEach(opt => {
+            opt.addEventListener('click', () => {
+                timerOptions.forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                selectedTime = parseInt(opt.getAttribute('data-time'));
+            });
+        });
+        
+        // ---------- Create 3D Character (simple but stylish humanoid robot) ----------
+        function create3DTarget(isMoving = true, position = null) {
+            const group = new THREE.Group();
+            
+            // Body (metallic)
+            const bodyGeo = new THREE.BoxGeometry(0.55, 0.7, 0.4);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3a6ea5, metalness: 0.7, roughness: 0.3 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0;
+            group.add(body);
+            
+            // Head (critical zone)
+            const headGeo = new THREE.SphereGeometry(0.38, 32, 32);
+            const headMat = new THREE.MeshStandardMaterial({ color: 0x8bb5e0, metalness: 0.4, emissive: 0x112233 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 0.65;
+            group.add(head);
+            
+            // Helmet / visor
+            const visorGeo = new THREE.BoxGeometry(0.45, 0.2, 0.1);
+            const visorMat = new THREE.MeshStandardMaterial({ color: 0xff3333, emissive: 0x441111 });
+            const visor = new THREE.Mesh(visorGeo, visorMat);
+            visor.position.set(0, 0.65, 0.42);
+            group.add(visor);
+            
+            // Arms
+            const armMat = new THREE.MeshStandardMaterial({ color: 0x2c5282 });
+            const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.25), armMat);
+            leftArm.position.set(-0.45, 0.2, 0);
+            const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.25), armMat);
+            rightArm.position.set(0.45, 0.2, 0);
+            group.add(leftArm);
+            group.add(rightArm);
+            
+            // Legs
+            const legMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f });
+            const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.3), legMat);
+            leftLeg.position.set(-0.2, -0.5, 0);
+            const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.3), legMat);
+            rightLeg.position.set(0.2, -0.5, 0);
+            group.add(leftLeg);
+            group.add(rightLeg);
+            
+            // Add floating energy ring (optional)
+            const ringGeo = new THREE.TorusGeometry(0.45, 0.05, 16, 40);
+            const ringMat = new THREE.MeshStandardMaterial({ color: 0x00aaff, emissive: 0x0088aa });
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 0.2;
+            group.add(ring);
+            
+            // Random position within arena
+            const spawnPos = position || new THREE.Vector3(
+                (Math.random() - 0.5) * 14,
+                0,
+                (Math.random() - 0.5) * 12 - 2
+            );
+            group.position.copy(spawnPos);
+            
+            // Movement behavior
+            let direction = new THREE.Vector3(
+                (Math.random() - 0.5) * 1.5,
+                0,
+                (Math.random() - 0.5) * 1.5
+            ).normalize();
+            let speed = (Math.random() * 0.8 + 0.5) * baseSpeed * difficultyScale;
+            
+            // Headshot bounding sphere (center of head)
+            const headBounding = new THREE.Sphere(new THREE.Vector3(0, 0.65, 0), 0.35);
+            
+            scene.add(group);
+            
+            targets.push({
+                mesh: group,
+                type: isMoving ? 'moving' : 'static',
+                isMoving: isMoving,
+                speed: isMoving ? speed : 0,
+                direction: direction,
+                headBounding: headBounding,
+                bodyBounding: new THREE.Sphere(new THREE.Vector3(0, 0.2, 0), 0.5)
+            });
+            
+            return group;
+        }
+        
+        // Spawn random target (mixed static/moving)
+        function spawnTarget() {
+            if (!gameActive) return;
+            if (targets.length >= maxTargets + 2) return;
+            const isMoving = Math.random() > 0.4; // 60% moving, 40% static
+            create3DTarget(isMoving);
+        }
+        
+        // Remove target
+        function removeTarget(index) {
+            const t = targets[index];
+            scene.remove(t.mesh);
+            t.mesh.geometry?.dispose();
+            if (t.mesh.material) t.mesh.material.dispose();
+            targets.splice(index, 1);
+        }
+        
+        // Hit detection (raycaster from camera)
+        function checkShot() {
+            if (!gameActive) return false;
+            
+            raycaster.setFromCamera(crosshairTarget, camera);
+            const intersects = raycaster.intersectObjects(targets.map(t => t.mesh), true);
+            
+            if (intersects.length > 0) {
+                let hitTarget = null;
+                let hitMesh = intersects[0].object;
+                // find which target group contains this mesh
+                for (let i = 0; i < targets.length; i++) {
+                    if (hitMesh.parent === targets[i].mesh || hitMesh === targets[i].mesh || targets[i].mesh.children.includes(hitMesh)) {
+                        hitTarget = targets[i];
+                        const idx = i;
+                        // determine headshot: check if hit point is within head region
+                        const worldPos = intersects[0].point;
+                        const localPos = hitTarget.mesh.worldToLocal(worldPos.clone());
+                        const headWorld = hitTarget.mesh.localToWorld(new THREE.Vector3(0, 0.65, 0));
+                        const distToHead = worldPos.distanceTo(headWorld);
+                        const isHeadshot = distToHead < 0.45;
+                        
+                        totalShots++;
+                        const nowTime = performance.now();
+                        if (lastHitTime !== 0 && (nowTime - lastHitTime) < 800) {
+                            let rt = nowTime - lastHitTime;
+                            if (rt > 30 && rt < 1000) {
+                                reactionSum += rt;
+                                reactionCount++;
+                                const avgRt = Math.floor(reactionSum / reactionCount);
+                                hudReaction.innerText = avgRt;
+                            }
+                        }
+                        lastHitTime = nowTime;
+                        
+                        let points = isHeadshot ? 25 : 10;
+                        if (isHeadshot) points = 35; // headshot multiplier
+                        currentScore += points;
+                        hits++;
+                        updateHUD();
+                        
+                        // Play visual hit effect (simple flash on target)
+                        const flashMat = new THREE.MeshStandardMaterial({ color: 0xffaa44, emissive: 0xff4400 });
+                        const tempFlash = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), flashMat);
+                        tempFlash.position.copy(worldPos);
+                        scene.add(tempFlash);
+                        setTimeout(() => scene.remove(tempFlash), 100);
+                        
+                        // Remove target after hit
+                        removeTarget(idx);
+                        // Spawn replacement dynamically
+                        setTimeout(() => { if(gameActive) spawnTarget(); }, 50);
+                        return true;
+                    }
+                }
+            }
+            
+            // Miss
+            totalShots++;
+            misses++;
+            updateHUD();
+            return false;
+        }
+        
+        function updateHUD() {
+            hudScore.innerText = currentScore;
+            const accuracy = totalShots === 0 ? 100 : ((hits / totalShots) * 100).toFixed(1);
+            hudAccuracy.innerText = `${accuracy}%`;
+            hudHitMiss.innerText = `${hits}/${misses}`;
+        }
+        
+        // Timer logic
+        function startTimer() {
+            if (gameInterval) clearInterval(gameInterval);
+            gameInterval = setInterval(() => {
+                if (!gameActive) return;
+                if (timeLeft <= 1) {
+                    endGame();
+                } else {
+                    timeLeft--;
+                    hudTimer.innerText = timeLeft;
+                    // Dynamic difficulty: increase speed over time
+                    const elapsed = selectedTime - timeLeft;
+                    const progress = elapsed / selectedTime;
+                    difficultyScale = 1 + progress * 1.2;
+                    // Update moving targets speed
+                    for (let t of targets) {
+                        if (t.isMoving) {
+                            let baseSp = 0.8 + (Math.random() * 0.5);
+                            t.speed = baseSp * baseSpeed * difficultyScale;
+                        }
+                    }
+                }
+            }, 1000);
+        }
+        
+        function endGame() {
+            gameActive = false;
+            if (gameInterval) clearInterval(gameInterval);
+            if (spawnInterval) clearInterval(spawnInterval);
+            gameInterval = null;
+            spawnInterval = null;
+            // Show menu
+            menuPanel.classList.remove('hidden');
+            backBtn.style.display = 'none';
+        }
+        
+        function resetGame() {
+            // Clear all targets
+            for (let t of targets) {
+                scene.remove(t.mesh);
+            }
+            targets = [];
+            currentScore = 0;
+            hits = 0;
+            misses = 0;
+            totalShots = 0;
+            reactionSum = 0;
+            reactionCount = 0;
+            lastHitTime = 0;
+            timeLeft = selectedTime;
+            difficultyScale = 1.0;
+            hudTimer.innerText = timeLeft;
+            updateHUD();
+            hudReaction.innerText = "0";
+            gameActive = true;
+            
+            // Initial spawn (5 targets mixed)
+            for (let i = 0; i < 5; i++) {
+                spawnTarget();
+            }
+            
+            // Spawn interval
+            if (spawnInterval) clearInterval(spawnInterval);
+            spawnInterval = setInterval(() => {
+                if (gameActive && targets.length < maxTargets + 2) {
+                    spawnTarget();
+                }
+            }, 1800);
+            
+            startTimer();
+        }
+        
+        // Initialize 3D Scene
+        function init3D() {
+            container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x05070c);
+            scene.fog = new THREE.FogExp2(0x05070c, 0.025);
+            
+            // Camera (FPS)
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 1.2, 3);
+            camera.rotation.order = 'YXZ';
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404060);
+            scene.add(ambientLight);
+            const mainLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            mainLight.position.set(5, 8, 4);
+            mainLight.castShadow = true;
+            mainLight.receiveShadow = true;
+            scene.add(mainLight);
+            const fillLight = new THREE.PointLight(0x4466cc, 0.5);
+            fillLight.position.set(-2, 3, 4);
+            scene.add(fillLight);
+            const backLight = new THREE.PointLight(0xffaa66, 0.4);
+            backLight.position.set(0, 2, -5);
+            scene.add(backLight);
+            
+            // Ground Grid (arena)
+            const gridHelper = new THREE.GridHelper(30, 20, 0x3bc0fc, 0x2a4a6a);
+            gridHelper.position.y = -0.8;
+            gridHelper.material.transparent = true;
+            gridHelper.material.opacity = 0.5;
+            scene.add(gridHelper);
+            
+            const floorPlane = new THREE.Mesh(
+                new THREE.PlaneGeometry(22, 18),
+                new THREE.MeshStandardMaterial({ color: 0x111a2a, roughness: 0.8, metalness: 0.1, transparent: true, opacity: 0.4 })
+            );
+            floorPlane.rotation.x = -Math.PI / 2;
+            floorPlane.position.y = -0.75;
+            floorPlane.receiveShadow = true;
+            scene.add(floorPlane);
+            
+            // Add decorative pillars or bounds
+            const boundsMat = new THREE.MeshStandardMaterial({ color: 0x2266aa, emissive: 0x004466 });
+            const wallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3, 18), boundsMat);
+            wallLeft.position.set(-9, 0.5, 0);
+            scene.add(wallLeft);
+            const wallRight = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3, 18), boundsMat);
+            wallRight.position.set(9, 0.5, 0);
+            scene.add(wallRight);
+            
+            // Weapon model (simple floating gun)
+            const gunGroup = new THREE.Group();
+            const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.2, 0.6), new THREE.MeshStandardMaterial({ color: 0x445566, metalness: 0.9 }));
+            gunBody.position.set(0.25, -0.3, -0.5);
+            const grip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.12), new THREE.MeshStandardMaterial({ color: 0x2c3e4e }));
+            grip.position.set(0.25, -0.55, -0.45);
+            gunGroup.add(gunBody);
+            gunGroup.add(grip);
+            scene.add(gunGroup);
+            
+            raycaster = new THREE.Raycaster();
+            
+            // Mouse events for shooting
+            window.addEventListener('click', (e) => {
+                if (!gameActive || menuPanel.classList.contains('hidden') === false) return;
+                if (e.target.closest('.back-btn')) return;
+                checkShot();
+            });
+            
+            // Simple pointer lock for better feel (optional but not forced)
+            renderer.domElement.addEventListener('click', () => {
+                if (gameActive) renderer.domElement.requestPointerLock?.();
+            });
+            
+            // Animation loop
+            function animate() {
+                const now = performance.now();
+                let delta = Math.min(0.033, (now - lastFrameTime) / 1000);
+                lastFrameTime = now;
+                
+                if (gameActive) {
+                    // Update moving targets
+                    for (let i = 0; i < targets.length; i++) {
+                        const t = targets[i];
+                        if (t.isMoving && t.speed > 0) {
+                            let move = t.direction.clone().multiplyScalar(t.speed * delta);
+                            t.mesh.position.x += move.x;
+                            t.mesh.position.z += move.z;
+                            // Arena boundaries
+                            if (Math.abs(t.mesh.position.x) > 8) {
+                                t.mesh.position.x = Math.sign(t.mesh.position.x) * 7.9;
+                                t.direction.x *= -1;
+                            }
+                            if (Math.abs(t.mesh.position.z) > 6.5) {
+                                t.mesh.position.z = Math.sign(t.mesh.position.z) * 6.4;
+                                t.direction.z *= -1;
+                            }
+                            // Simple idle animation: bob and rotate
+                            t.mesh.children.forEach(child => {
+                                if (child.isMesh && child.geometry.type === 'BoxGeometry' && child.position.y === 0.2) {
+                                    child.rotation.z = Math.sin(Date.now() * 0.008) * 0.1;
+                                }
+                            });
+                        }
+                        // rotate ring on each target
+                        const ring = t.mesh.children.find(c => c.geometry?.type === 'TorusGeometry');
+                        if (ring) ring.rotation.z += 0.02;
+                    }
+                    
+                    // Camera slight weapon bob
+                    gunGroup.rotation.x = Math.sin(Date.now() * 0.012) * 0.02;
+                }
+                
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            }
+            
+            animate();
+            window.addEventListener('resize', onWindowResize, false);
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+        }
+        
+        // Launch 3D mode
+        function launch3DMode() {
+            menuPanel.classList.add('hidden');
+            backBtn.style.display = 'block';
+            resetGame();
+        }
+        
+        launchBtn.addEventListener('click', () => {
+            if (!scene) init3D();
+            launch3DMode();
+        });
+        
+        backBtn.addEventListener('click', () => {
+            gameActive = false;
+            if (gameInterval) clearInterval(gameInterval);
+            if (spawnInterval) clearInterval(spawnInterval);
+            menuPanel.classList.remove('hidden');
+            backBtn.style.display = 'none';
+            // Clear targets from scene
+            if (scene) {
+                for (let t of targets) scene.remove(t.mesh);
+                targets = [];
+            }
+        });
+        
+        // Pre-init to avoid delay
+        init3D();
+        menuPanel.classList.remove('hidden');
+    </script>
+</body>
+</html>
